@@ -285,10 +285,19 @@ table.t tbody tr:last-child{border-bottom:none;}
       Holdings
     </button>
     <div class="nav-label" style="margin-top:var(--space-4)">Sources of Data</div>
-    <button class="nav-btn" onclick="window.open('https://markets.manasarora.com/','_blank')">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-      markets.manasarora.com
-    </button>
+    <div id="sources-table-container" style="padding:0 var(--space-2) var(--space-2);">
+      <table id="sources-table" style="width:100%;border-collapse:collapse;font-size:11px;color:var(--text-secondary);">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding:4px 6px;border-bottom:1px solid var(--border);color:var(--text-muted);font-weight:600;width:32px;">#</th>
+            <th style="text-align:left;padding:4px 6px;border-bottom:1px solid var(--border);color:var(--text-muted);font-weight:600;">Source</th>
+          </tr>
+        </thead>
+        <tbody id="sources-tbody">
+          <tr><td colspan="2" style="padding:6px;color:var(--text-muted);font-size:10px;">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <div class="main">
@@ -2389,6 +2398,49 @@ function renderHoldings() {
 }
 
   document.addEventListener('DOMContentLoaded', loadData);
+
+  // ── Sources of Data table ──────────────────────────────────────────────────
+  (function loadSources() {
+    const SHEET_ID = '1hqg0c7PGiEaxC-PpOuyCSfivwyhPKgS0mpbNIa55Zio';
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Sources`;
+    fetch(url)
+      .then(r => r.text())
+      .then(csv => {
+        const lines = csv.trim().split('\n').slice(1); // skip header row
+        if (!lines.length || !lines[0].trim()) {
+          document.getElementById('sources-tbody').innerHTML =
+            '<tr><td colspan="2" style="padding:6px;color:var(--text-muted);font-size:10px;">No sources yet.</td></tr>';
+          return;
+        }
+        document.getElementById('sources-tbody').innerHTML = lines.map(line => {
+          // CSV parse: handle quoted fields
+          const cols = [];
+          let cur = '', inQ = false;
+          for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (c === '"') { inQ = !inQ; }
+            else if (c === ',' && !inQ) { cols.push(cur); cur = ''; }
+            else { cur += c; }
+          }
+          cols.push(cur);
+          const num  = (cols[0]||'').replace(/^"|"$/g,'').trim();
+          const name = (cols[1]||'').replace(/^"|"$/g,'').trim();
+          const link = (cols[2]||'').replace(/^"|"$/g,'').trim();
+          if (!name) return '';
+          const cell = link
+            ? `<a href="${link}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">${name}</a>`
+            : name;
+          return `<tr>
+            <td style="padding:4px 6px;border-bottom:1px solid var(--border);color:var(--text-muted);">${num}</td>
+            <td style="padding:4px 6px;border-bottom:1px solid var(--border);">${cell}</td>
+          </tr>`;
+        }).join('');
+      })
+      .catch(() => {
+        document.getElementById('sources-tbody').innerHTML =
+          '<tr><td colspan="2" style="padding:6px;color:var(--text-muted);font-size:10px;">Could not load sources.</td></tr>';
+      });
+  })();
 </script>
 </body>
 </html>
