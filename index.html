@@ -2429,6 +2429,7 @@ function renderHoldings() {
   }
 
   function renderSources() {
+    const table = document.getElementById('sources-page-table');
     const tbody = document.getElementById('sources-page-tbody');
     if (!tbody) return;
     if (_sourcesCache) { tbody.innerHTML = _sourcesCache; return; }
@@ -2438,21 +2439,31 @@ function renderHoldings() {
     fetch(url)
       .then(r => r.text())
       .then(csv => {
-        const lines = csv.trim().split('\n').slice(1);
-        if (!lines.length || !lines[0].trim()) {
+        const lines = csv.trim().split('\n');
+        if (lines.length < 2 || !lines[1].trim()) {
           tbody.innerHTML = '<tr><td colspan="2" style="padding:16px 12px;color:var(--text-muted);">No sources added yet.</td></tr>';
           return;
         }
-        _sourcesCache = lines.map(line => {
-          const [num, name, link] = parseCsvLine(line);
-          if (!name) return '';
-          const cell = link
-            ? `<a href="${link}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">${name}</a>`
-            : name;
-          return `<tr style="border-bottom:1px solid var(--border);">
-            <td style="padding:12px;">${num}</td>
-            <td style="padding:12px;">${cell}</td>
-          </tr>`;
+        const headers = parseCsvLine(lines[0]);
+        const dataRows = lines.slice(1);
+        // Build dynamic thead
+        const thead = table.querySelector('thead');
+        thead.innerHTML = '<tr style="border-bottom:2px solid var(--border);">' +
+          headers.map(h => `<th style="text-align:left;padding:10px 12px;color:var(--text-muted);font-weight:600;">${h}</th>`).join('') +
+          '</tr>';
+        // Build rows — any cell that looks like a URL becomes a link
+        _sourcesCache = dataRows.map(line => {
+          const cols = parseCsvLine(line);
+          if (!cols.some(c => c)) return '';
+          const cells = cols.map(val => {
+            if (!val) return '<td style="padding:12px;border-bottom:1px solid var(--border);"></td>';
+            const isUrl = /^https?:\/\//i.test(val);
+            const content = isUrl
+              ? `<a href="${val}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">${val}</a>`
+              : val;
+            return `<td style="padding:12px;border-bottom:1px solid var(--border);">${content}</td>`;
+          });
+          return `<tr>${cells.join('')}</tr>`;
         }).join('');
         tbody.innerHTML = _sourcesCache;
       })
