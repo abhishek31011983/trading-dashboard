@@ -285,19 +285,10 @@ table.t tbody tr:last-child{border-bottom:none;}
       Holdings
     </button>
     <div class="nav-label" style="margin-top:var(--space-4)">Sources of Data</div>
-    <div id="sources-table-container" style="padding:0 var(--space-2) var(--space-2);">
-      <table id="sources-table" style="width:100%;border-collapse:collapse;font-size:11px;color:var(--text-secondary);">
-        <thead>
-          <tr>
-            <th style="text-align:left;padding:4px 6px;border-bottom:1px solid var(--border);color:var(--text-muted);font-weight:600;width:32px;">#</th>
-            <th style="text-align:left;padding:4px 6px;border-bottom:1px solid var(--border);color:var(--text-muted);font-weight:600;">Source</th>
-          </tr>
-        </thead>
-        <tbody id="sources-tbody">
-          <tr><td colspan="2" style="padding:6px;color:var(--text-muted);font-size:10px;">Loading…</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <button class="nav-btn" id="btn-sources" onclick="go('sources')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2z"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      Sources
+    </button>
   </div>
 
   <div class="main">
@@ -940,6 +931,27 @@ table.t tbody tr:last-child{border-bottom:none;}
       </div>
     </div>
 
+    <!-- ── SOURCES OF DATA PAGE ──────────────────────────────── -->
+    <div class="page" id="sources">
+      <div class="ph">
+        <h1>Sources of Data</h1>
+        <p>External data sources used in this dashboard — manage via the Google Sheet</p>
+      </div>
+      <div style="padding:var(--space-4)">
+        <table id="sources-page-table" style="width:100%;border-collapse:collapse;font-size:var(--text-sm);">
+          <thead>
+            <tr style="border-bottom:2px solid var(--border);">
+              <th style="text-align:left;padding:10px 12px;color:var(--text-muted);font-weight:600;width:60px;">#</th>
+              <th style="text-align:left;padding:10px 12px;color:var(--text-muted);font-weight:600;">Source</th>
+            </tr>
+          </thead>
+          <tbody id="sources-page-tbody">
+            <tr><td colspan="2" style="padding:16px 12px;color:var(--text-muted);">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
   </div>
 
 <script>
@@ -1025,6 +1037,7 @@ function go(name){
   if(name==='growth') setTimeout(renderGrowth, 80);
   if(name==='charges') renderCharges();
   if(name==='category') renderCategory();
+  if(name==='sources') renderSources();
   if(name==='charts') renderCharts();
   if(name==='postexit') renderPostExit();
   if(name==='sectors') renderSectors();
@@ -2399,48 +2412,54 @@ function renderHoldings() {
 
   document.addEventListener('DOMContentLoaded', loadData);
 
-  // ── Sources of Data table ──────────────────────────────────────────────────
-  (function loadSources() {
+  // ── Sources of Data ────────────────────────────────────────────────────────
+  let _sourcesCache = null;
+
+  function parseCsvLine(line) {
+    const cols = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"') { inQ = !inQ; }
+      else if (c === ',' && !inQ) { cols.push(cur); cur = ''; }
+      else { cur += c; }
+    }
+    cols.push(cur);
+    return cols.map(c => c.replace(/^"|"$/g,'').trim());
+  }
+
+  function renderSources() {
+    const tbody = document.getElementById('sources-page-tbody');
+    if (!tbody) return;
+    if (_sourcesCache) { tbody.innerHTML = _sourcesCache; return; }
+    tbody.innerHTML = '<tr><td colspan="2" style="padding:16px 12px;color:var(--text-muted);">Loading…</td></tr>';
     const SHEET_ID = '1hqg0c7PGiEaxC-PpOuyCSfivwyhPKgS0mpbNIa55Zio';
     const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Sources`;
     fetch(url)
       .then(r => r.text())
       .then(csv => {
-        const lines = csv.trim().split('\n').slice(1); // skip header row
+        const lines = csv.trim().split('\n').slice(1);
         if (!lines.length || !lines[0].trim()) {
-          document.getElementById('sources-tbody').innerHTML =
-            '<tr><td colspan="2" style="padding:6px;color:var(--text-muted);font-size:10px;">No sources yet.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="2" style="padding:16px 12px;color:var(--text-muted);">No sources added yet.</td></tr>';
           return;
         }
-        document.getElementById('sources-tbody').innerHTML = lines.map(line => {
-          // CSV parse: handle quoted fields
-          const cols = [];
-          let cur = '', inQ = false;
-          for (let i = 0; i < line.length; i++) {
-            const c = line[i];
-            if (c === '"') { inQ = !inQ; }
-            else if (c === ',' && !inQ) { cols.push(cur); cur = ''; }
-            else { cur += c; }
-          }
-          cols.push(cur);
-          const num  = (cols[0]||'').replace(/^"|"$/g,'').trim();
-          const name = (cols[1]||'').replace(/^"|"$/g,'').trim();
-          const link = (cols[2]||'').replace(/^"|"$/g,'').trim();
+        _sourcesCache = lines.map(line => {
+          const [num, name, link] = parseCsvLine(line);
           if (!name) return '';
           const cell = link
             ? `<a href="${link}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">${name}</a>`
             : name;
-          return `<tr>
-            <td style="padding:4px 6px;border-bottom:1px solid var(--border);color:var(--text-muted);">${num}</td>
-            <td style="padding:4px 6px;border-bottom:1px solid var(--border);">${cell}</td>
+          return `<tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:12px;">${num}</td>
+            <td style="padding:12px;">${cell}</td>
           </tr>`;
         }).join('');
+        tbody.innerHTML = _sourcesCache;
       })
       .catch(() => {
-        document.getElementById('sources-tbody').innerHTML =
-          '<tr><td colspan="2" style="padding:6px;color:var(--text-muted);font-size:10px;">Could not load sources.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="2" style="padding:16px 12px;color:var(--text-muted);">Could not load — check sheet is shared publicly.</td></tr>';
       });
-  })();
+  }
 </script>
 </body>
 </html>
