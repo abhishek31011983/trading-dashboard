@@ -1236,7 +1236,8 @@ function renderJ(){
   const rng=getJRange();
   const inRange=t=>{
     if(!rng) return true;
-    const d=parseTradeDate(t.entry_date); if(!d) return false;
+    // Closed trades are placed by exit date, open trades by entry date
+    const d=parseTradeDate((t.status==='Closed' && t.exit_date) ? t.exit_date : t.entry_date); if(!d) return false;
     return (!rng[0]||d>=rng[0]) && (!rng[1]||d<=rng[1]);
   };
   const rows=T.filter(t=>
