@@ -111,7 +111,9 @@ if len(account_raw) > 1:
                 "gross_portfolio": row[8] if len(row) > 8 else "",
                 "bse_mcx": row[11] if len(row) > 11 else "",
                 "other_etfs": row[12] if len(row) > 12 else "",
-                "gold": row[13] if len(row) > 13 else ""
+                "gold": row[13] if len(row) > 13 else "",
+                "silver": row[14] if len(row) > 14 else "",
+                "reits": row[15] if len(row) > 15 else ""
             })
 
 # Account Size - Vicky tab
