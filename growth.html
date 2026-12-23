@@ -214,29 +214,34 @@ function render(rows){
 }
 
 let curFrom = null, curTo = null;
-// Long-term holdings = Gold + Other ETFs columns of the Account Size tab (BSE + MCX is not counted).
-function ltOf(r){ return pn(r.gold) + pn(r.other_etfs); }
-function hasLT(r){ return !!(String(r.gold||'').trim() || String(r.other_etfs||'').trim()); }
+// Long-term holdings = Gold + Silver + REITs (Account Size tab, columns N, O, P).
+// Last known value is carried forward through blank weeks; weeks before the first entry count as 0.
+let LT_FIRST = -1;
+function hasLT(r){ return [r.gold, r.silver, r.reits].some(x => String(x||'').trim() !== ''); }
+function prepLT(){
+  let last = 0; LT_FIRST = -1;
+  ALL_ROWS.forEach((r, i)=>{
+    if(hasLT(r)){ last = pn(r.gold) + pn(r.silver) + pn(r.reits); if(LT_FIRST < 0) LT_FIRST = i; }
+    r.lt_n = (LT_FIRST < 0 || i < LT_FIRST) ? 0 : last;
+    r.lt_first = (i === LT_FIRST);
+  });
+}
 
 function refresh(){
   const rows = filterRows(curFrom, curTo);
   const incl = document.getElementById('ltToggle').checked;
   if(incl){ render(rows); return; }
-  const out = []; let carry = 0, skipped = 0;
-  rows.forEach(r=>{
-    carry += r.deposit_withdrawal_n;
-    if(hasLT(r)){
-      const base = pn(r.gross_portfolio) || r.portfolio_size_n;
-      out.push({...r, val_override: base - ltOf(r), deposit_withdrawal_n: carry});
-      carry = 0;
-    } else skipped++;
-  });
-  if(out.length < 2){
-    document.getElementById('rangeLabel').textContent = 'Not enough weeks with Gold/ETF data in this range to exclude them';
+  if(LT_FIRST < 0){
+    document.getElementById('rangeLabel').textContent = 'No Gold/Silver/REIT values found in the sheet yet';
     return;
   }
+  const out = rows.map(r=>{
+    const base = pn(r.gross_portfolio) || r.portfolio_size_n;
+    // first week the holdings appear is a transfer out of the active book, not a loss
+    return {...r, val_override: base - r.lt_n, deposit_withdrawal_n: r.deposit_withdrawal_n - (r.lt_first ? r.lt_n : 0)};
+  });
   render(out);
-  document.getElementById('rangeLabel').textContent += ' · excl. Gold/ETFs (' + skipped + ' weeks without that data skipped)';
+  document.getElementById('rangeLabel').textContent += ' · excl. Gold/Silver/REITs (tracked from ' + ALL_ROWS[LT_FIRST].date + '; last known value carried forward)';
 }
 
 function filterRows(from, to){
@@ -286,6 +291,7 @@ async function init(){
   const maxD = new Date(Math.max(...dates));
   document.getElementById('dateFrom').value = minD.toISOString().split('T')[0];
   document.getElementById('dateTo').value   = maxD.toISOString().split('T')[0];
+  prepLT();
   refresh();
 }
 
