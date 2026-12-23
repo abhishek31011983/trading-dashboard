@@ -40,6 +40,8 @@
                background: rgba(59,130,246,0.15); color: var(--primary); font-size: 0.78rem;
                font-weight: 600; cursor: pointer; transition: all 0.15s; }
   .apply-btn:hover { background: var(--primary); color: #fff; }
+  .lt-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--text); cursor: pointer; }
+  .lt-toggle input { accent-color: var(--primary); cursor: pointer; }
   .range-label { font-size: 0.75rem; color: var(--muted); margin-left: auto; }
   .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
   .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; }
@@ -80,6 +82,7 @@
     <input type="date" id="dateTo">
     <button class="apply-btn" onclick="applyCustomRange()">Apply</button>
   </div>
+  <label class="lt-toggle"><input type="checkbox" id="ltToggle" checked onchange="refresh()"> Include Gold, Silver &amp; REIT (long-term holdings)</label>
   <span class="range-label" id="rangeLabel"></span>
 </div>
 
@@ -125,7 +128,7 @@ function render(rows){
   if(!rows.length) return;
 
   const labels   = rows.map(r=>r.date);
-  const rawVals  = rows.map(r=>pn(r.gross_portfolio)||r.portfolio_size_n);
+  const rawVals  = rows.map(r=>r.val_override!==undefined?r.val_override:(pn(r.gross_portfolio)||r.portfolio_size_n));
   const cashFlow = rows.map(r=>r.deposit_withdrawal_n);
   const niftyRaw = rows.map(r=>r.nifty_close_n);
 
@@ -210,6 +213,32 @@ function render(rows){
   });
 }
 
+let curFrom = null, curTo = null;
+// Long-term holdings = Gold + Other ETFs columns of the Account Size tab (BSE + MCX is not counted).
+function ltOf(r){ return pn(r.gold) + pn(r.other_etfs); }
+function hasLT(r){ return !!(String(r.gold||'').trim() || String(r.other_etfs||'').trim()); }
+
+function refresh(){
+  const rows = filterRows(curFrom, curTo);
+  const incl = document.getElementById('ltToggle').checked;
+  if(incl){ render(rows); return; }
+  const out = []; let carry = 0, skipped = 0;
+  rows.forEach(r=>{
+    carry += r.deposit_withdrawal_n;
+    if(hasLT(r)){
+      const base = pn(r.gross_portfolio) || r.portfolio_size_n;
+      out.push({...r, val_override: base - ltOf(r), deposit_withdrawal_n: carry});
+      carry = 0;
+    } else skipped++;
+  });
+  if(out.length < 2){
+    document.getElementById('rangeLabel').textContent = 'Not enough weeks with Gold/ETF data in this range to exclude them';
+    return;
+  }
+  render(out);
+  document.getElementById('rangeLabel').textContent += ' · excl. Gold/ETFs (' + skipped + ' weeks without that data skipped)';
+}
+
 function filterRows(from, to){
   return ALL_ROWS.filter(r => (!from || r.date_obj >= from) && (!to || r.date_obj <= to));
 }
@@ -224,7 +253,7 @@ function applyPreset(preset){
   if(preset==='3M'){ from = new Date(now); from.setMonth(from.getMonth()-3); }
   else if(preset==='6M'){ from = new Date(now); from.setMonth(from.getMonth()-6); }
   else if(preset==='1Y'){ from = new Date(now); from.setFullYear(from.getFullYear()-1); }
-  render(filterRows(from, null));
+  curFrom = from; curTo = null; refresh();
 }
 
 function applyCustomRange(){
@@ -235,7 +264,7 @@ function applyCustomRange(){
   document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
   const filtered = filterRows(from, to);
   if(!filtered.length){ alert('No data in selected range.'); return; }
-  render(filtered);
+  curFrom = from; curTo = to; refresh();
 }
 
 async function init(){
@@ -257,7 +286,7 @@ async function init(){
   const maxD = new Date(Math.max(...dates));
   document.getElementById('dateFrom').value = minD.toISOString().split('T')[0];
   document.getElementById('dateTo').value   = maxD.toISOString().split('T')[0];
-  render(ALL_ROWS);
+  refresh();
 }
 
 init();
