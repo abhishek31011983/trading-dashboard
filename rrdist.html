@@ -51,6 +51,9 @@
   .trade-rr { font-family: var(--mono); font-weight: 600; }
   .trade-pl { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
 
+  .trade-search { width: 100%; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+                  background: var(--bg); color: var(--text); font-size: 0.78rem; font-family: var(--font); margin-bottom: 0.5rem; }
+  .trade-search:focus { outline: none; border-color: var(--primary); }
   .section-lbl { font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
                  letter-spacing: 0.06em; color: var(--muted); margin: 1rem 0 0.5rem; }
 
@@ -73,6 +76,7 @@
     <div class="stats" id="cashStats"></div>
     <div class="chart-container"><canvas id="cashChart"></canvas></div>
     <div class="section-lbl">All Trades</div>
+    <input class="trade-search" id="cashSearch" type="text" placeholder="Search trades by name…" oninput="applySearch()">
     <div class="trade-list" id="cashList"></div>
   </div>
 
@@ -82,6 +86,7 @@
     <div class="stats" id="foStats"></div>
     <div class="chart-container"><canvas id="foChart"></canvas></div>
     <div class="section-lbl">All Trades</div>
+    <input class="trade-search" id="foSearch" type="text" placeholder="Search trades by name…" oninput="applySearch()">
     <div class="trade-list" id="foList"></div>
   </div>
 </div>
@@ -150,6 +155,16 @@ function buildList(trades, elId){
     </div>`).join('');
 }
 
+let RR_LISTS = { cash: [], fo: [] };
+function applySearch(){
+  const f = (inputId, list, elId) => {
+    const q = document.getElementById(inputId).value.trim().toLowerCase();
+    buildList(q ? list.filter(t => String(t.name).toLowerCase().includes(q)) : list, elId);
+  };
+  f('cashSearch', RR_LISTS.cash, 'cashList');
+  f('foSearch',   RR_LISTS.fo,   'foList');
+}
+
 async function init(){
   const r = await fetch('data.json?v='+Date.now(), {cache:'no-store'});
   const d = await r.json();
@@ -175,8 +190,8 @@ async function init(){
   buildStats(foRRs,   'foStats');
   buildChart(cashRRs, 'cashChart', '#3b82f6');
   buildChart(foRRs,   'foChart',   '#a78bfa');
-  buildList(cashTrades, 'cashList');
-  buildList(foTrades,   'foList');
+  RR_LISTS = { cash: cashTrades, fo: foTrades };
+  applySearch();
 }
 
 init();
