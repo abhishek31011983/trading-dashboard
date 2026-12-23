@@ -227,21 +227,25 @@ function prepLT(){
   });
 }
 
+// The "without long-term holdings" view starts on this date: it is the first week the active balance
+// is large enough and the holdings data is complete. Earlier weeks are not comparable.
+const UNTICKED_FROM = new Date('2026-12-07T00:00:00');
+
 function refresh(){
   const rows = filterRows(curFrom, curTo);
   const incl = document.getElementById('ltToggle').checked;
   if(incl){ render(rows); return; }
-  if(LT_FIRST < 0){
-    document.getElementById('rangeLabel').textContent = 'No Gold/Silver/REIT values found in the sheet yet';
+  const sub = rows.filter(r => r.date_obj && r.date_obj >= UNTICKED_FROM);
+  if(sub.length < 2){
+    document.getElementById('rangeLabel').textContent = 'Excluding long-term holdings starts 7 Dec 2026; select a range with at least 2 weeks after that date';
     return;
   }
-  const out = rows.map(r=>{
+  const out = sub.map(r=>{
     const base = pn(r.gross_portfolio) || r.portfolio_size_n;
-    // first week the holdings appear is a transfer out of the active book, not a loss
-    return {...r, val_override: base - r.lt_n, deposit_withdrawal_n: r.deposit_withdrawal_n - (r.lt_first ? r.lt_n : 0)};
+    return {...r, val_override: base - r.lt_n};
   });
   render(out);
-  document.getElementById('rangeLabel').textContent += ' · excl. Gold/Silver/REITs (tracked from ' + ALL_ROWS[LT_FIRST].date + '; last known value carried forward)';
+  document.getElementById('rangeLabel').textContent += ' · excl. Gold/Silver/REITs (shown from 7 Dec 2026)';
 }
 
 function filterRows(from, to){
